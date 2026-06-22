@@ -1,0 +1,42 @@
+{
+  "chain": "polygon",
+  "protocol": "uniswap_v3",
+  "base_token": "WMATIC",
+  "quote_token": "USDC",
+  "pool_pair": "WMATIC/USDC",
+  "pool_fee_tier_bps": 5,
+  "data_granularity": "5m",
+  "rsi_length": 14,
+  "upper_cross": 55,
+  "lower_cross": 45,
+  "neutral_min": 45,
+  "neutral_max": 55,
+  "startup_requires_first_cross": true,
+  "warmup_from_history": true,
+  "buy_usdc_fraction": 0.95,
+  "usdc_buffer_fraction": 0.05,
+  "sell_wmatic_fraction": 1.0,
+  "cooldown_confirmed_candles": 1,
+  "max_slippage_bps": 30,
+  "skip_if_price_impact_bps_gt": 30,
+  "single_position_only": true,
+  "allow_scale_in": false,
+  "allow_scale_out": false,
+  "active_asset_if_both_present": "larger_usd_value",
+  "min_quote_trade_fraction": 0.01,
+  "min_base_trade_amount": 0.0001,
+  "force_action": "",
+  "token_funding": [
+    {
+      "symbol": "USDC",
+      "address": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+      "amount": "15",
+      "amount_type": "usd"
+    }
+  ],
+  "anvil_funding": {
+    "MATIC": 50,
+    "WMATIC": 300,
+    "USDC": 3000
+  }
+}

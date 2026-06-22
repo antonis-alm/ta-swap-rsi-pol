@@ -1,0 +1,5 @@
+{
+  "display_name": "TA-Swap-RSI",
+  "description": "RSI neutral-zone crossover swap strategy for WMATIC/USDC on Polygon Uniswap V3.",
+  "icon": "📈"
+}

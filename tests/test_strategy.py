@@ -133,8 +133,8 @@ def test_startup_requires_first_cross_event(strategy: TASwapRSIStrategy) -> None
     assert strategy.prev_zone == "above"
 
 
-def test_buy_only_on_neutral_to_above_cross(strategy: TASwapRSIStrategy) -> None:
-    strategy.prev_zone = "neutral"
+def test_buy_when_rsi_above_without_neutral_cross(strategy: TASwapRSIStrategy) -> None:
+    strategy.prev_zone = "above"
     intent = strategy.decide(_market(minute=10, rsi="56", quote_balance="100", quote_balance_usd="100"))
     assert _intent_type(intent) == "SWAP"
     assert intent.from_token == "USDC"
@@ -144,8 +144,8 @@ def test_buy_only_on_neutral_to_above_cross(strategy: TASwapRSIStrategy) -> None
     assert intent.max_price_impact == Decimal("0.003")
 
 
-def test_sell_only_on_neutral_to_below_cross(strategy: TASwapRSIStrategy) -> None:
-    strategy.prev_zone = "neutral"
+def test_sell_when_rsi_below_without_neutral_cross(strategy: TASwapRSIStrategy) -> None:
+    strategy.prev_zone = "below"
     intent = strategy.decide(_market(minute=10, rsi="44", base_balance="5", base_balance_usd="5", quote_balance="0", quote_balance_usd="0"))
     assert _intent_type(intent) == "SWAP"
     assert intent.from_token == "WMATIC"
@@ -160,10 +160,12 @@ def test_no_trade_inside_neutral(strategy: TASwapRSIStrategy) -> None:
     assert strategy.prev_zone == "neutral"
 
 
-def test_duplicate_zone_guard(strategy: TASwapRSIStrategy) -> None:
+def test_repeat_above_zone_still_allows_buy(strategy: TASwapRSIStrategy) -> None:
     strategy.prev_zone = "above"
     intent = strategy.decide(_market(minute=15, rsi="60"))
-    assert _intent_type(intent) == "HOLD"
+    assert _intent_type(intent) == "SWAP"
+    assert intent.from_token == "USDC"
+    assert intent.to_token == "WMATIC"
 
 
 def test_no_buy_while_active_wmatic(strategy: TASwapRSIStrategy) -> None:

@@ -134,10 +134,7 @@ class TASwapRSIStrategy(IntentStrategy):
             self.last_processed_confirmed_candle_id = confirmed_candle_id
             return Intent.hold(reason="RSI in neutral zone [45,55]")
 
-        cross_from_neutral_to_above = self.prev_zone == "neutral" and current_zone == "above"
-        cross_from_neutral_to_below = self.prev_zone == "neutral" and current_zone == "below"
-
-        if cross_from_neutral_to_above:
+        if current_zone == "above":
             if active_asset == self.base_token and self.single_position_only and not self.allow_scale_in:
                 self.prev_zone = current_zone
                 self.last_processed_confirmed_candle_id = confirmed_candle_id
@@ -179,7 +176,7 @@ class TASwapRSIStrategy(IntentStrategy):
                 chain=self.exec_chain,
             )
 
-        if cross_from_neutral_to_below:
+        if current_zone == "below":
             if active_asset != self.base_token:
                 self.prev_zone = current_zone
                 self.last_processed_confirmed_candle_id = confirmed_candle_id
@@ -224,7 +221,7 @@ class TASwapRSIStrategy(IntentStrategy):
 
         self.prev_zone = current_zone
         self.last_processed_confirmed_candle_id = confirmed_candle_id
-        return Intent.hold(reason="No eligible crossing signal")
+        return Intent.hold(reason="No eligible RSI signal")
 
     def _forced_intent(self, market: MarketSnapshot, confirmed_candle_id: int) -> Intent:
         try:

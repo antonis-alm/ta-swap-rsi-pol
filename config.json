@@ -18,7 +18,6 @@
   "sell_wmatic_fraction": 1.0,
   "cooldown_confirmed_candles": 1,
   "max_slippage_bps": 30,
-  "skip_if_price_impact_bps_gt": 30,
   "single_position_only": true,
   "allow_scale_in": false,
   "allow_scale_out": false,

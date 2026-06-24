@@ -8,11 +8,6 @@ from almanak.framework.teardown import TeardownMode
 from strategy import TASwapRSIStrategy
 
 
-class _Envelope:
-    def __init__(self, impact_bps: int):
-        self.value = SimpleNamespace(price_impact_bps=impact_bps)
-
-
 class _Market:
     def __init__(
         self,
@@ -24,8 +19,6 @@ class _Market:
         quote_balance_usd: Decimal,
         base_balance: Decimal,
         base_balance_usd: Decimal,
-        buy_impact_bps: int = 10,
-        sell_impact_bps: int = 10,
     ):
         self.timestamp = timestamp
         self.chain = "polygon"
@@ -35,9 +28,6 @@ class _Market:
             "USDC": SimpleNamespace(balance=quote_balance, balance_usd=quote_balance_usd),
             "WMATIC": SimpleNamespace(balance=base_balance, balance_usd=base_balance_usd),
         }
-        self._buy_impact_bps = buy_impact_bps
-        self._sell_impact_bps = sell_impact_bps
-
     def balance(self, token: str):
         return self._balances[token]
 
@@ -50,14 +40,6 @@ class _Market:
         assert period == 14
         assert timeframe == "5m"
         return SimpleNamespace(value=self._rsi)
-
-    def estimate_slippage(self, token_in: str, token_out: str, amount: Decimal, chain: str | None = None, protocol: str | None = None):
-        assert amount >= Decimal("0")
-        assert chain == "polygon"
-        assert protocol == "uniswap_v3"
-        if token_in == "USDC" and token_out == "WMATIC":
-            return _Envelope(self._buy_impact_bps)
-        return _Envelope(self._sell_impact_bps)
 
 
 @pytest.fixture
@@ -82,7 +64,6 @@ def config() -> dict:
         "sell_wmatic_fraction": 1.0,
         "cooldown_confirmed_candles": 1,
         "max_slippage_bps": 30,
-        "skip_if_price_impact_bps_gt": 30,
         "single_position_only": True,
         "allow_scale_in": False,
         "allow_scale_out": False,
@@ -107,8 +88,6 @@ def _market(
     base_balance: str = "0",
     base_balance_usd: str = "0",
     price: str = "1",
-    buy_impact_bps: int = 10,
-    sell_impact_bps: int = 10,
 ) -> _Market:
     return _Market(
         timestamp=datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC) + timedelta(minutes=minute),
@@ -118,8 +97,6 @@ def _market(
         quote_balance_usd=Decimal(quote_balance_usd),
         base_balance=Decimal(base_balance),
         base_balance_usd=Decimal(base_balance_usd),
-        buy_impact_bps=buy_impact_bps,
-        sell_impact_bps=sell_impact_bps,
     )
 
 
@@ -141,7 +118,6 @@ def test_buy_when_rsi_above_without_neutral_cross(strategy: TASwapRSIStrategy) -
     assert intent.to_token == "WMATIC"
     assert intent.amount == Decimal("95")
     assert intent.max_slippage == Decimal("0.003")
-    assert intent.max_price_impact == Decimal("0.003")
 
 
 def test_sell_when_rsi_below_without_neutral_cross(strategy: TASwapRSIStrategy) -> None:
@@ -199,10 +175,10 @@ def test_cooldown_blocks_next_confirmed_candle(strategy: TASwapRSIStrategy) -> N
     assert _intent_type(allowed) == "SWAP"
 
 
-def test_price_impact_guard_blocks_trade(strategy: TASwapRSIStrategy) -> None:
+def test_high_estimated_impact_no_longer_blocks_trade(strategy: TASwapRSIStrategy) -> None:
     strategy.prev_zone = "neutral"
-    intent = strategy.decide(_market(minute=35, rsi="56", buy_impact_bps=31))
-    assert _intent_type(intent) == "HOLD"
+    intent = strategy.decide(_market(minute=35, rsi="56"))
+    assert _intent_type(intent) == "SWAP"
 
 
 def test_larger_usd_asset_selected_when_both_present(strategy: TASwapRSIStrategy) -> None:

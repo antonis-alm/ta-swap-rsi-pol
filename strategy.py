@@ -7,7 +7,6 @@ from almanak.framework.data.market_snapshot import (
     BalanceUnavailableError,
     PriceUnavailableError,
     RSIUnavailableError,
-    SlippageEstimateUnavailableError,
 )
 from almanak.framework.intents import Intent
 from almanak.framework.market import MarketSnapshot
@@ -54,7 +53,6 @@ class TASwapRSIStrategy(IntentStrategy):
         self.sell_wmatic_fraction = Decimal(str(self.get_config("sell_wmatic_fraction", 1.0)))
 
         self.max_slippage_bps = int(self.get_config("max_slippage_bps", 30))
-        self.skip_if_price_impact_bps_gt = int(self.get_config("skip_if_price_impact_bps_gt", 30))
         self.cooldown_confirmed_candles = int(self.get_config("cooldown_confirmed_candles", 1))
 
         self.single_position_only = bool(self.get_config("single_position_only", True))
@@ -147,16 +145,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 self.last_processed_confirmed_candle_id = confirmed_candle_id
                 return Intent.hold(reason="Buy blocked: insufficient USDC")
 
-            if not self._price_impact_ok(
-                market=market,
-                token_in=self.quote_token,
-                token_out=self.base_token,
-                amount=buy_amount,
-            ):
-                self.prev_zone = current_zone
-                self.last_processed_confirmed_candle_id = confirmed_candle_id
-                return Intent.hold(reason="Buy skipped: estimated price impact exceeds 30 bps")
-
             self.pending_trade_ctx = {
                 "side": "buy",
                 "candle_id": confirmed_candle_id,
@@ -171,7 +159,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 to_token=self.base_token,
                 amount=buy_amount,
                 max_slippage=self._slippage_decimal(),
-                max_price_impact=self._slippage_decimal(),
                 protocol=self.protocol,
                 chain=self.exec_chain,
             )
@@ -191,16 +178,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 self.last_processed_confirmed_candle_id = confirmed_candle_id
                 return Intent.hold(reason="Sell blocked: insufficient WMATIC")
 
-            if not self._price_impact_ok(
-                market=market,
-                token_in=self.base_token,
-                token_out=self.quote_token,
-                amount=base_amount,
-            ):
-                self.prev_zone = current_zone
-                self.last_processed_confirmed_candle_id = confirmed_candle_id
-                return Intent.hold(reason="Sell skipped: estimated price impact exceeds 30 bps")
-
             self.pending_trade_ctx = {
                 "side": "sell",
                 "candle_id": confirmed_candle_id,
@@ -214,7 +191,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 to_token=self.quote_token,
                 amount="all",
                 max_slippage=self._slippage_decimal(),
-                max_price_impact=self._slippage_decimal(),
                 protocol=self.protocol,
                 chain=self.exec_chain,
             )
@@ -239,8 +215,6 @@ class TASwapRSIStrategy(IntentStrategy):
             buy_amount = quote_amount * self.buy_usdc_fraction
             if buy_amount <= Decimal("0"):
                 return Intent.hold(reason="Force buy blocked: no USDC")
-            if not self._price_impact_ok(market, self.quote_token, self.base_token, buy_amount):
-                return Intent.hold(reason="Force buy skipped: estimated price impact exceeds 30 bps")
             self.pending_trade_ctx = {
                 "side": "buy",
                 "candle_id": confirmed_candle_id,
@@ -254,7 +228,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 to_token=self.base_token,
                 amount=buy_amount,
                 max_slippage=self._slippage_decimal(),
-                max_price_impact=self._slippage_decimal(),
                 protocol=self.protocol,
                 chain=self.exec_chain,
             )
@@ -263,8 +236,6 @@ class TASwapRSIStrategy(IntentStrategy):
             base_amount = Decimal(str(base_balance.balance))
             if base_amount <= Decimal("0"):
                 return Intent.hold(reason="Force sell blocked: no WMATIC")
-            if not self._price_impact_ok(market, self.base_token, self.quote_token, base_amount):
-                return Intent.hold(reason="Force sell skipped: estimated price impact exceeds 30 bps")
             self.pending_trade_ctx = {
                 "side": "sell",
                 "candle_id": confirmed_candle_id,
@@ -277,7 +248,6 @@ class TASwapRSIStrategy(IntentStrategy):
                 to_token=self.quote_token,
                 amount="all",
                 max_slippage=self._slippage_decimal(),
-                max_price_impact=self._slippage_decimal(),
                 protocol=self.protocol,
                 chain=self.exec_chain,
             )
@@ -462,26 +432,6 @@ class TASwapRSIStrategy(IntentStrategy):
 
     def _slippage_decimal(self) -> Decimal:
         return Decimal(self.max_slippage_bps) / Decimal(10000)
-
-    def _price_impact_ok(
-        self,
-        market: MarketSnapshot,
-        token_in: str,
-        token_out: str,
-        amount: Decimal,
-    ) -> bool:
-        try:
-            envelope = market.estimate_slippage(
-                token_in=token_in,
-                token_out=token_out,
-                amount=amount,
-                chain=self.exec_chain,
-                protocol=self.protocol,
-            )
-        except (SlippageEstimateUnavailableError, ValueError):
-            return False
-        price_impact_bps = int(getattr(envelope.value, "price_impact_bps", 0))
-        return price_impact_bps <= self.skip_if_price_impact_bps_gt
 
     def _extract_decimal(self, result: Any, keys: tuple[str, ...]) -> Decimal | None:
         extracted_data = getattr(result, "extracted_data", None)
